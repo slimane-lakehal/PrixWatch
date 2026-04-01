@@ -15,12 +15,16 @@ dependencies = [
     "apscheduler>=3.10",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
     "httpx>=0.28",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"   # every async def test_* runs as a coroutine automatically
 
 [build-system]
 requires = ["hatchling"]
