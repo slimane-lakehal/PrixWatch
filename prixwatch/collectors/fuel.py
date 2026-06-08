@@ -7,9 +7,13 @@ from datetime import datetime, timezone
 from typing import Any
 import httpx
 import json
+import logging
 
 from prixwatch.collectors.base import BaseCollector, CollectedPrice
 from prixwatch.models.price_observation import DataSource
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 API_URL = (
     "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets"
@@ -45,18 +49,20 @@ class FuelCollector(BaseCollector):
                     params={"limit": page_size, "offset": offset},
                 )
                 resp.raise_for_status()
-                data = resp.json()
+                data = json.loads(resp.text)
+
                 records = data.get("results", [])
+
                 if not records:
                     break
 
                 for record in records:
                     results.extend(self._parse_record(record))
-
+                logger.info(f"records created successfully")
                 offset += len(records)
                 if offset >= data.get("total_count", 0):
                     break
-
+        logger.info(f"Collected {len(results)} prices.")
         return results
 
     def _parse_record(self, record: dict[str, Any]) -> list[CollectedPrice]:
@@ -84,10 +90,10 @@ class FuelCollector(BaseCollector):
         if isinstance(raw_prix, str):
             raw_prix = json.loads(raw_prix)
 
-        
-        fuel_list = raw_prix if isinstance(raw_prix, list) else raw_prix
+        if not isinstance(raw_prix, list):
+            raw_prix = [raw_prix]
 
-        for fuel in fuel_list:
+        for fuel in raw_prix:
             nom = fuel.get("@nom") or fuel.get("nom") or ""
             if nom not in FUEL_PRODUCTS:
                 continue
@@ -131,7 +137,7 @@ if __name__ == "__main__":
 
     async def main():
         async with AsyncSessionLocal() as session:
-            n = await FuelCollector().run(session)
+            n = await FuelCollector().run(session=session)
             print(f"Collected {n} prices.")
             
 
